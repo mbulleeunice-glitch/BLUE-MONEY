@@ -1,0 +1,23 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:monipay_mobile/core/constants/app_constants.dart';
+import 'package:monipay_mobile/screens/auth/login_screen.dart';
+
+void main() {
+  runApp(const MoniPayApp());
+}
+
+class MoniPayApp extends StatelessWidget {
+  const MoniPayApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: AppConstants.appName,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+        useMaterial3: true,
+      ),
+      home: const LoginScreen(),
+    );
+  }
+}
