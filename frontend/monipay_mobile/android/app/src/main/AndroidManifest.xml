@@ -1,8 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Nécessaire pour joindre l'API BLUE-MONEY. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
     <application
-        android:label="monipay_mobile"
+        android:label="BLUE-MONEY"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

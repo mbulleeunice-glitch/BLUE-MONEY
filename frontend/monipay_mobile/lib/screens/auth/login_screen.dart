@@ -1,9 +1,9 @@
-import 'dart:async';
-import 'dart:io';
-
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:monipay_mobile/core/errors/api_exception.dart';
+import 'package:monipay_mobile/core/utils/error_text.dart';
+import 'package:monipay_mobile/screens/auth/register_screen.dart';
 import 'package:monipay_mobile/screens/dashboard/dashboard_screen.dart';
+import 'package:monipay_mobile/services/app_session.dart';
 import 'package:monipay_mobile/services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -14,45 +14,50 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _usernameController = TextEditingController(text: 'Halimatou');
-  final _passwordController = TextEditingController(text: 'demo');
+  final _phoneController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _authService = AuthService();
+
   bool _isLoading = false;
   String? _errorMessage;
 
   @override
   void dispose() {
-    _usernameController.dispose();
+    _phoneController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
   Future<void> _login() async {
+    final phone = _phoneController.text.trim();
+    final password = _passwordController.text;
+
+    if (phone.isEmpty || password.isEmpty) {
+      setState(
+        () => _errorMessage = 'Renseigne ton téléphone et ton mot de passe.',
+      );
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      final session = await AuthService().login(
-        username: _usernameController.text.trim(),
-        password: _passwordController.text,
+      final session = await _authService.login(
+        phone: phone,
+        password: password,
       );
+      AppSession.instance.start(session);
       if (!mounted) {
         return;
       }
-      await Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => DashboardScreen(userName: session.displayName),
-        ),
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const DashboardScreen()),
       );
-    } on ApiException catch (error) {
-      _setError(error.message);
-    } on SocketException {
-      _setError('Connexion au serveur impossible.');
-    } on TimeoutException {
-      _setError('Le serveur ne répond pas. Réessaie plus tard.');
-    } on FormatException catch (error) {
-      _setError(error.message);
+    } on Object catch (error) {
+      _setError(describeError(error));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -66,37 +71,129 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _openRegister() {
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const RegisterScreen()));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('MoniPay')),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            TextField(
-              controller: _usernameController,
-              decoration: const InputDecoration(labelText: 'Nom d’utilisateur'),
-            ),
-            TextField(
-              controller: _passwordController,
-              obscureText: true,
-              decoration: const InputDecoration(labelText: 'Mot de passe'),
-            ),
-            if (_errorMessage != null) ...[
-              const SizedBox(height: 12),
-              Text(
-                _errorMessage!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Icon(
+                    Icons.account_balance_wallet,
+                    size: 56,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'BLUE-MONEY',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Portefeuille mobile XAF',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  TextField(
+                    controller: _phoneController,
+                    keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.next,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Téléphone',
+                      hintText: '+237650000001',
+                      prefixIcon: Icon(Icons.phone_outlined),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _passwordController,
+                    obscureText: true,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _isLoading ? null : _login(),
+                    decoration: const InputDecoration(
+                      labelText: 'Mot de passe',
+                      prefixIcon: Icon(Icons.lock_outline),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (_errorMessage != null) ...[
+                    const SizedBox(height: 16),
+                    Card(
+                      color: scheme.errorContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              color: scheme.onErrorContainer,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _errorMessage!,
+                                style: TextStyle(
+                                  color: scheme.onErrorContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: _isLoading ? null : _login,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(_isLoading ? 'Connexion…' : 'Se connecter'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _isLoading ? null : _openRegister,
+                    child: const Text('Créer un compte'),
+                  ),
+                  const SizedBox(height: 24),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        'Comptes de démonstration\n'
+                        'Client : +237650000001 / Secret123!\n'
+                        'Agent : +237650000099 / Agent123!\n'
+                        'Admin : +237650000000 / Admin123!',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _isLoading ? null : _login,
-              child: Text(_isLoading ? 'Connexion…' : 'Se connecter'),
             ),
-          ],
+          ),
         ),
       ),
     );
