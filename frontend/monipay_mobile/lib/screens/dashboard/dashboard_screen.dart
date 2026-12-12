@@ -87,7 +87,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('BLUE-MONEY'),
+        title: const Text('BLUE MONEY'),
         actions: [
           IconButton(
             onPressed: _logout,

@@ -1,4 +1,4 @@
-# MoniPay — client mobile BLUE-MONEY
+# BLUE MONEY — client mobile
 
 Application Flutter de démonstration qui consomme **l'API réelle** du backend
 BLUE-MONEY. Aucune donnée n'est simulée : soldes, transferts, dépôts, retraits

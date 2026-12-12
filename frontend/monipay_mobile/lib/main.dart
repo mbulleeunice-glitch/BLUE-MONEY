@@ -3,11 +3,11 @@ import 'package:monipay_mobile/core/constants/app_constants.dart';
 import 'package:monipay_mobile/screens/auth/login_screen.dart';
 
 void main() {
-  runApp(const MoniPayApp());
+  runApp(const BlueMoneyApp());
 }
 
-class MoniPayApp extends StatelessWidget {
-  const MoniPayApp({super.key});
+class BlueMoneyApp extends StatelessWidget {
+  const BlueMoneyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
