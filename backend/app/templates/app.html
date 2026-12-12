@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}Mon espace · BLUE-MONEY{% endblock %}
+{% block body_class %}app-page{% endblock %}
+
+{% block content %}
+<header class="topbar">
+  <a class="brand-mark small" href="{{ url_for('ui.app_page') }}">BLUE<span>MONEY</span></a>
+  <div class="topbar-user">
+    <div class="user-meta">
+      <strong id="user-name">{{ user.full_name }}</strong>
+      <span id="user-phone">{{ user.phone_e164 }}</span>
+    </div>
+    <span id="user-role" class="role-badge">CLIENT</span>
+    <button id="logout" class="btn btn-ghost" type="button">Déconnexion</button>
+  </div>
+</header>
+
+<main class="app-shell">
+  <section class="balance-card">
+    <div>
+      <p class="label">Solde disponible</p>
+      <p class="balance"><span id="balance">—</span> <span class="currency">XAF</span></p>
+      <p class="wallet-line">Portefeuille <span id="wallet-number">—</span></p>
+    </div>
+    <span id="wallet-status" class="status-pill status-active">ACTIF</span>
+  </section>
+
+  <p id="app-feedback" class="feedback" role="status" hidden></p>
+
+  <nav class="nav-tabs" role="tablist">
+    <button class="nav-tab is-active" data-panel="transfer" type="button">Transfert</button>
+    <button class="nav-tab" data-panel="deposit" type="button">Dépôt</button>
+    <button class="nav-tab" data-panel="withdrawal" type="button">Retrait</button>
+    <button class="nav-tab" data-panel="requests" type="button">Demandes</button>
+    <button class="nav-tab" data-panel="history" type="button">Historique</button>
+  </nav>
+
+  <section class="panel is-active" data-panel-content="transfer">
+    <h2>Envoyer de l'argent</h2>
+    <p class="muted">Le destinataire est identifié par son numéro de téléphone.</p>
+    <form id="transfer-form" class="stack compact">
+      <label>
+        Téléphone du destinataire
+        <input name="receiver_phone" type="tel" inputmode="tel" placeholder="+237650000002" required />
+      </label>
+      <label>
+        Montant (XAF)
+        <input name="amount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="5000" required />
+      </label>
+      <label>
+        Description <span class="muted">(optionnel)</span>
+        <input name="description" type="text" maxlength="255" placeholder="Ex. remboursement" />
+      </label>
+      <button class="btn btn-primary" type="submit">Envoyer</button>
+    </form>
+  </section>
+
+  <section class="panel" data-panel-content="deposit">
+    <h2>Demander un dépôt</h2>
+    <p class="muted">
+      Créez une demande, puis un agent l'approuve pour créditer votre portefeuille.
+    </p>
+    <form id="deposit-form" class="stack compact">
+      <label>
+        Montant (XAF)
+        <input name="amount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="10000" required />
+      </label>
+      <button class="btn btn-primary" type="submit">Créer la demande de dépôt</button>
+    </form>
+  </section>
+
+  <section class="panel" data-panel-content="withdrawal">
+    <h2>Demander un retrait</h2>
+    <p class="muted">
+      Créez une demande, puis un agent l'approuve pour débiter votre portefeuille.
+    </p>
+    <form id="withdrawal-form" class="stack compact">
+      <label>
+        Montant (XAF)
+        <input name="amount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="2000" required />
+      </label>
+      <button class="btn btn-primary" type="submit">Créer la demande de retrait</button>
+    </form>
+  </section>
+
+  <section class="panel" data-panel-content="requests">
+    <div class="panel-heading">
+      <div>
+        <h2>Demandes</h2>
+        <p id="requests-scope" class="muted">Chargement…</p>
+      </div>
+      <button id="refresh-requests" class="btn btn-ghost" type="button">Actualiser</button>
+    </div>
+
+    <h3>Dépôts</h3>
+    <div id="deposit-requests" class="request-list">
+      <p class="empty">Chargement…</p>
+    </div>
+
+    <h3>Retraits</h3>
+    <div id="withdrawal-requests" class="request-list">
+      <p class="empty">Chargement…</p>
+    </div>
+  </section>
+
+  <section class="panel" data-panel-content="history">
+    <div class="panel-heading">
+      <h2>Historique</h2>
+      <button id="refresh-history" class="btn btn-ghost" type="button">Actualiser</button>
+    </div>
+    <div id="history" class="history-list">
+      <p class="empty">Chargement…</p>
+    </div>
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

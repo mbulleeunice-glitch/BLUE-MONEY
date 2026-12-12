@@ -1,6 +1,8 @@
 from flask import Blueprint, jsonify, request, session
 
-from app.services.auth_service import AuthRepository
+from app.routes.helpers import current_user, resolve_user, role_codes
+from app.security.tokens import issue_token
+from app.services.auth_service import AuthRepository, public_user
 from app.utils.errors import ApiError
 
 
@@ -13,6 +15,23 @@ def repository() -> AuthRepository:
     return current_app.extensions["auth_repository"]
 
 
+def _session_payload(user, include_token: bool = True) -> dict:
+    payload = {
+        "authenticated": True,
+        "user": public_user(user),
+        "roles": role_codes(user),
+    }
+    if include_token:
+        payload["token"] = issue_token(user)
+        payload["token_type"] = "Bearer"
+    return payload
+
+
+def _start_session(user) -> None:
+    session.clear()
+    session["phone"] = user.phone_e164
+
+
 @auth_blueprint.post("/register")
 def register():
     data = request.get_json(silent=True) or {}
@@ -20,8 +39,10 @@ def register():
         data.get("full_name", ""),
         data.get("phone", ""),
         data.get("password", ""),
+        data.get("email"),
     )
-    return jsonify({"user": user}), 201
+    _start_session(user)
+    return jsonify(_session_payload(user)), 201
 
 
 @auth_blueprint.post("/login")
@@ -31,14 +52,13 @@ def login():
         data.get("phone", ""),
         data.get("password", ""),
     )
-    session.clear()
-    session["phone"] = user["phone"]
-    return jsonify({"authenticated": True, "user": user}), 200
+    _start_session(user)
+    return jsonify(_session_payload(user)), 200
 
 
 @auth_blueprint.post("/logout")
 def logout():
-    if "phone" not in session:
+    if resolve_user() is None:
         raise ApiError("UNAUTHENTICATED", "Aucune session active.", 401)
 
     session.clear()
@@ -47,15 +67,5 @@ def logout():
 
 @auth_blueprint.get("/me")
 def me():
-    phone = session.get("phone")
-    if phone is None:
-        raise ApiError("UNAUTHENTICATED", "Authentification requise.", 401)
-
-    user = repository().users.get(phone)
-    if user is None:
-        session.clear()
-        raise ApiError("UNAUTHENTICATED", "Authentification requise.", 401)
-
-    from app.services.auth_service import public_user
-
-    return jsonify({"authenticated": True, "user": public_user(user)}), 200
+    user = current_user()
+    return jsonify(_session_payload(user, include_token=False)), 200

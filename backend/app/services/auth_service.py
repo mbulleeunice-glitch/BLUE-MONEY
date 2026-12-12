@@ -1,67 +1,99 @@
-from threading import Lock
+from sqlalchemy.exc import IntegrityError
 
+from app.extensions import db
+from app.models import User
+from app.models.constants import AccountStatus, RoleCode
+from app.repositories.user_repository import UserRepository
+from app.repositories.wallet_repository import WalletRepository
 from app.security.password import hash_password, verify_password
+from app.services.reference_data import ensure_reference_data
 from app.utils.errors import ApiError
+from app.utils.phone import normalize_phone
+
+__all__ = ["AuthRepository", "normalize_phone", "public_user"]
 
 
 class AuthRepository:
+    """Database-backed authentication and registration service."""
+
     def __init__(self):
-        self.users: dict[str, dict] = {}
-        self.lock = Lock()
+        self.users = UserRepository()
+        self.wallets = WalletRepository()
 
-    def register(self, full_name: str, phone: str, password: str) -> dict:
-        if len(full_name.strip()) < 2:
-            raise ApiError("INVALID_FULL_NAME", "Le nom complet doit contenir au moins 2 caracteres.", 422)
-        if len(password) < 8:
-            raise ApiError("INVALID_PASSWORD", "Le mot de passe doit contenir au moins 8 caracteres.", 422)
+    def register(
+        self,
+        full_name: str,
+        phone: str,
+        password: str,
+        email: str | None = None,
+    ) -> User:
+        cleaned_name = (full_name or "").strip()
+        if len(cleaned_name) < 2:
+            raise ApiError(
+                "INVALID_FULL_NAME",
+                "Le nom complet doit contenir au moins 2 caracteres.",
+                422,
+            )
+        if not isinstance(password, str) or len(password) < 8:
+            raise ApiError(
+                "INVALID_PASSWORD",
+                "Le mot de passe doit contenir au moins 8 caracteres.",
+                422,
+            )
 
         normalized_phone = normalize_phone(phone)
+        cleaned_email = (email or "").strip().lower() or None
+        if cleaned_email is not None and "@" not in cleaned_email:
+            raise ApiError("INVALID_EMAIL", "L'adresse email est invalide.", 422)
 
-        with self.lock:
-            if normalized_phone in self.users:
-                raise ApiError("PHONE_ALREADY_USED", "Ce numero de telephone est deja utilise.", 409)
+        if self.users.get_by_phone(normalized_phone) is not None:
+            raise ApiError(
+                "PHONE_ALREADY_USED",
+                "Ce numero de telephone est deja utilise.",
+                409,
+            )
+        if cleaned_email is not None and self.users.get_by_email(cleaned_email) is not None:
+            raise ApiError("EMAIL_ALREADY_USED", "Cette adresse email est deja utilisee.", 409)
 
-            user = {
-                "full_name": full_name.strip(),
-                "phone": normalized_phone,
-                "password_hash": hash_password(password),
-            }
-            self.users[normalized_phone] = user
+        try:
+            ensure_reference_data()
+            user = self.users.create(
+                full_name=cleaned_name,
+                phone_e164=normalized_phone,
+                password_hash=hash_password(password),
+                email=cleaned_email,
+            )
+            self.users.assign_role(user, RoleCode.CUSTOMER)
+            self.wallets.create_for_user(user.id)
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            raise ApiError(
+                "PHONE_ALREADY_USED",
+                "Ce numero de telephone est deja utilise.",
+                409,
+            ) from None
 
-        return public_user(user)
+        return user
 
-    def authenticate(self, phone: str, password: str) -> dict:
+    def authenticate(self, phone: str, password: str) -> User:
         normalized_phone = normalize_phone(phone)
+        user = self.users.get_by_phone(normalized_phone)
 
-        with self.lock:
-            user = self.users.get(normalized_phone)
-
-        if user is None or not verify_password(user["password_hash"], password):
+        if user is None or not verify_password(user.password_hash, password):
             raise ApiError("INVALID_CREDENTIALS", "Telephone ou mot de passe incorrect.", 401)
 
-        return public_user(user)
+        if user.account_status != AccountStatus.ACTIVE:
+            raise ApiError("ACCOUNT_INACTIVE", "Ce compte n'est pas actif.", 403)
+
+        return user
+
+    def get_by_phone(self, phone: str) -> User | None:
+        return self.users.get_by_phone(phone)
 
 
-def normalize_phone(phone: str) -> str:
-    if not isinstance(phone, str):
-        raise ApiError("INVALID_PHONE", "Le numero de telephone est invalide.", 422)
-
-    normalized = phone.strip().replace(" ", "").replace("-", "")
-    if normalized.startswith("00"):
-        normalized = "+" + normalized[2:]
-
-    if not normalized.startswith("+") or len(normalized) < 8:
-        raise ApiError("INVALID_PHONE", "Utilisez un numero au format international, par exemple +237...", 422)
-
-    digits = normalized[1:].replace(".", "")
-    if not digits.isdigit():
-        raise ApiError("INVALID_PHONE", "Le numero de telephone est invalide.", 422)
-
-    return "+" + digits
-
-
-def public_user(user: dict) -> dict:
+def public_user(user: User) -> dict:
     return {
-        "full_name": user["full_name"],
-        "phone": user["phone"],
+        "full_name": user.full_name,
+        "phone": user.phone_e164,
     }

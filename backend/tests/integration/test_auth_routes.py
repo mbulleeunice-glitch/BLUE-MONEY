@@ -1,6 +1,3 @@
-from app import create_app
-
-
 def test_registration_login_and_logout(client):
     registration = client.post("/auth/register", json={
         "full_name": "Mboule Test",
