@@ -10,9 +10,9 @@ import 'package:blue_money_mobile/core/errors/api_exception.dart';
 /// Aucun paquet externe : `dart:io` suffit pour un client mobile. Le token
 /// Bearer est optionnel et n'est envoyé que sur les routes protégées.
 class ApiService {
-  ApiService({String? token}) : _token = token;
+  ApiService({this.token});
 
-  final String? _token;
+  final String? token;
 
   static final String _baseUrl = AppConfig.apiBaseUrl.replaceAll(
     RegExp(r'/+$'),
@@ -49,8 +49,8 @@ class ApiService {
       request.headers
         ..set(HttpHeaders.acceptHeader, ContentType.json.mimeType)
         ..contentType = ContentType.json;
-      if (_token != null && _token.isNotEmpty) {
-        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $_token');
+      if (token != null && token!.isNotEmpty) {
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       }
       if (body != null) {
         request.write(jsonEncode(body));
