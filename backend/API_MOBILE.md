@@ -515,139 +515,21 @@ l'utilisateur final.
 5. Le client recharge `GET /wallet` et `GET /wallet/transactions` pour voir le
    nouveau solde et l'écriture correspondante.
 
-## 12. Adaptations Flutter (branche `feature/mobile-app`)
+## 12. Application Flutter (branche `feature/mobile-app`)
 
-L'application `frontend/monipay_mobile` existe sur la branche
-`feature/mobile-app`. Elle fonctionne actuellement en données simulées et son
-contrat ne correspond pas encore au backend réel.
+L'application `frontend/blue_money_mobile` existe sur la branche
+`feature/mobile-app` et consomme l'API réelle décrite dans ce document :
+authentification, portefeuille, transferts, dépôts/retraits et approbations
+agent.
 
-### Configuration
+- URL du backend : `--dart-define=API_BASE_URL=...` (défaut émulateur
+  `http://10.0.2.2:5000`) ;
+- montants XAF manipulés comme entiers, jamais en flottants ;
+- clé d'idempotence obligatoire pour les transferts et les approbations ;
+- le solde est toujours relu depuis `GET /wallet`.
 
-Dans `lib/core/config/app_config.dart` :
-
-```dart
-abstract final class AppConfig {
-  // Sans /api et sans slash final.
-  static const String apiBaseUrl = 'http://192.168.1.42:5000';
-  static const bool useMockData = false;
-}
-```
-
-Pour l'émulateur Android, utilisez `http://10.0.2.2:5000`.
-
-### Correspondance des appels actuels
-
-| Code mobile actuel                | Backend réel                          |
-| --------------------------------- | ------------------------------------- |
-| `POST auth/login`                 | `POST /auth/login`                    |
-| body `{username, password}`       | body `{phone, password}`              |
-| réponse `accessToken`             | réponse `token`                       |
-| réponse `displayName`             | réponse `user.full_name`              |
-| `GET wallet/balance`              | `GET /wallet`                         |
-| réponse `balanceXaf`              | réponse `wallet.balance` (chaîne)     |
-| `GET transactions`                | `GET /wallet/transactions`            |
-| `GET transactions/history`        | `GET /wallet/transactions?per_page=50`|
-| réponse `transactions`            | réponse `items`                       |
-| champ `amountXaf`                 | champ `amount` (chaîne)               |
-| champ `createdAt`                 | champ `created_at`                    |
-
-### En-tête d'authentification
-
-Le `ApiService` actuel n'envoie pas de token. Ajoutez un token mémorisé et le
-header `Authorization` :
-
-```dart
-class ApiService {
-  ApiService({this.token});
-
-  final String? token;
-
-  Future<Map<String, dynamic>> get(String path) => _request('GET', path);
-
-  Future<Map<String, dynamic>> post(
-    String path, {
-    Map<String, dynamic>? body,
-  }) => _request('POST', path, body: body);
-
-  Future<Map<String, dynamic>> _request(
-    String method,
-    String path, {
-    Map<String, dynamic>? body,
-  }) async {
-    final normalized = path.startsWith('/') ? path.substring(1) : path;
-    final uri = Uri.parse('${AppConfig.apiBaseUrl}/$normalized');
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15);
-    try {
-      final request = method == 'GET'
-          ? await client.getUrl(uri)
-          : await client.postUrl(uri);
-      request.headers
-        ..set(HttpHeaders.acceptHeader, ContentType.json.mimeType)
-        ..contentType = ContentType.json;
-      if (token != null) {
-        request.headers.set(
-          HttpHeaders.authorizationHeader,
-          'Bearer $token',
-        );
-      }
-      if (body != null) request.write(jsonEncode(body));
-
-      final response = await request.close().timeout(
-        const Duration(seconds: 30),
-      );
-      final raw = await response.transform(utf8.decoder).join();
-      final decoded = raw.isEmpty ? <String, dynamic>{} : jsonDecode(raw);
-
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        final message = decoded is Map<String, dynamic>
-            ? decoded['error']?['message'] as String?
-            : null;
-        throw ApiException(
-          message ?? 'La requête API a échoué.',
-          statusCode: response.statusCode,
-        );
-      }
-      return decoded as Map<String, dynamic>;
-    } finally {
-      client.close(force: true);
-    }
-  }
-}
-```
-
-### Lecture des montants
-
-Ne faites pas `int.tryParse` directement sur la valeur : le contrat est une
-chaîne décimale, et d'autres devises pourraient avoir des décimales. Le plus
-simple pour XAF est de parser en `Decimal` puis d'afficher :
-
-```dart
-final balance = Decimal.parse(json['balance'] as String);
-```
-
-### Transfert depuis l'application
-
-```dart
-await apiService.post('/wallet/transfer', body: {
-  'receiver_phone': receiverPhone,
-  'amount': amount.toString(),
-  'idempotency_key': const Uuid().v4(),
-  'description': description.isEmpty ? null : description,
-});
-```
-
-Puis rechargez `GET /wallet` et `GET /wallet/transactions`.
-
-### Dépôt, retrait et approbation
-
-Les écrans correspondants n'existent pas encore dans l'application mobile. Il
-faut ajouter :
-
-- formulaire de dépôt → `POST /wallet/deposits` ;
-- formulaire de retrait → `POST /wallet/withdrawals` ;
-- écran agent avec les deux listes et un bouton d'approbation ;
-- rechargement du solde après chaque action.
+Voir `frontend/blue_money_mobile/README.md` pour l'installation, les comptes
+de démonstration et le parcours de test.
 
 ## 13. Comptes de démonstration
 
