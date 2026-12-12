@@ -158,6 +158,10 @@ Authorization: Bearer <token>
 Le token expire apres `AUTH_TOKEN_MAX_AGE` secondes. `POST /auth/logout`
 ferme la session cookie ; un client mobile doit simplement supprimer son token.
 
+Le guide complet d'integration mobile (URL de base, endpoints, formats de
+montants, erreurs, adaptation Flutter et scenario agent) se trouve dans
+[`API_MOBILE.md`](API_MOBILE.md).
+
 ## Tests
 
 ```powershell
