@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Connexion · BLUE-MONEY{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+
+{% block content %}
+<main class="auth-shell">
+  <section class="brand-panel">
+    <p class="brand-mark">BLUE<span>MONEY</span></p>
+    <h1>Votre argent fictif, simplement.</h1>
+    <p class="brand-copy">
+      Prototype académique de monnaie électronique en XAF. Aucun argent réel
+      n'est utilisé.
+    </p>
+    <ul class="brand-points">
+      <li>Transferts entre comptes</li>
+      <li>Dépôts et retraits avec un agent</li>
+      <li>Historique et solde en temps réel</li>
+    </ul>
+  </section>
+
+  <section class="auth-card">
+    <div class="tabs" role="tablist">
+      <button class="tab is-active" data-auth-tab="login" type="button">Connexion</button>
+      <button class="tab" data-auth-tab="register" type="button">Inscription</button>
+    </div>
+
+    <p id="auth-feedback" class="feedback" role="status" hidden></p>
+
+    <form id="login-form" class="stack" autocomplete="on">
+      <label>
+        Téléphone
+        <input name="phone" type="tel" inputmode="tel" placeholder="+237650000001" required />
+      </label>
+      <label>
+        Mot de passe
+        <input name="password" type="password" placeholder="••••••••" required />
+      </label>
+      <button class="btn btn-primary" type="submit">Se connecter</button>
+    </form>
+
+    <form id="register-form" class="stack" autocomplete="on" hidden>
+      <label>
+        Nom complet
+        <input name="full_name" type="text" placeholder="Nom et prénom" required minlength="2" />
+      </label>
+      <label>
+        Téléphone
+        <input name="phone" type="tel" inputmode="tel" placeholder="+237650000003" required />
+      </label>
+      <label>
+        Email <span class="muted">(optionnel)</span>
+        <input name="email" type="email" placeholder="nom@exemple.com" />
+      </label>
+      <label>
+        Mot de passe
+        <input name="password" type="password" placeholder="8 caractères minimum" required minlength="8" />
+      </label>
+      <button class="btn btn-primary" type="submit">Créer mon compte</button>
+    </form>
+
+    <p class="demo-note">
+      Comptes de démo : client <code>+237650000001</code> /
+      <code>Secret123!</code> · agent <code>+237650000099</code> /
+      <code>Agent123!</code>
+    </p>
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='login.js') }}"></script>
+{% endblock %}
